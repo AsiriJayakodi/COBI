@@ -24,6 +24,7 @@ suite('SnakeGameRunner Test Suite', () => {
 
         const runner = new SnakeGameRunner(surface, {
             speed: 'fast',
+            initialLength: 5,
             random: () => 0,
             onStop: () => {
                 stopCount += 1;
@@ -56,11 +57,13 @@ suite('SnakeGameRunner Test Suite', () => {
         assert.strictEqual(runner.getState()?.status, 'running');
         assert.ok(scheduledCallback !== undefined);
 
-        // Turn down and tick into bottom wall to hit game over.
+        // Turn up, left, then down into the snake's own body to trigger game over.
+        runner.handleInput('\x1b[A');
+        invokeScheduledTick();
+        runner.handleInput('\x1b[D');
+        invokeScheduledTick();
         runner.handleInput('\x1b[B');
-        for (let step = 0; step < 10 && runner.getState()?.status === 'running'; step += 1) {
-            invokeScheduledTick();
-        }
+        invokeScheduledTick();
         assert.strictEqual(runner.getState()?.status, 'gameOver');
         assert.strictEqual(scheduledCallback, undefined);
 

@@ -39,8 +39,20 @@ suite('Snake Renderer Test Suite', () => {
         assert.ok(playingFrame.includes('PLAYING'));
 
         engine.pause();
-        const pausedFrame = renderSnakeFrame(engine.getState());
+        const pausedFrame = renderSnakeFrame(engine.getState(), {
+            pauseLabel: 'Antigravity response is ready!',
+        });
         assert.ok(pausedFrame.includes('PAUSED'));
+        assert.ok(pausedFrame.includes('Antigravity response is ready!'));
+
+        const wideEngine = new SnakeEngine({ width: 20, height: 10, random: () => 0 });
+        wideEngine.start();
+        wideEngine.pause();
+        const overlayFrame = renderSnakeFrame(wideEngine.getState(), {
+            pauseLabel: 'Antigravity response is ready!',
+        });
+        assert.ok(overlayFrame.includes('Antigravity response is ready!'));
+        assert.ok(overlayFrame.includes('Space: Resume  |  Q: Exit'));
     });
 
     test('Renders safe resize notice when terminal shrinks below board size', () => {

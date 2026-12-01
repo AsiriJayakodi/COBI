@@ -282,4 +282,58 @@ suite('AntigravityAdapter Test Suite', () => {
 
         adapter.dispose();
     });
+
+    test('Maps ask_question PreToolUse to needs-input and handles post-background invocation cycles', () => {
+        const adapter = new AntigravityAdapter();
+
+        assert.strictEqual(
+            adapter.ingestRawPayload({
+                hookEventName: 'PreInvocation',
+                conversationId: 'conv-bg',
+                invocationNum: 1,
+                initialNumSteps: 100,
+                timestampMs: 1000,
+            })?.lifecycleState,
+            'working'
+        );
+
+        // Non-idle Stop (background command still running).
+        assert.strictEqual(
+            adapter.ingestRawPayload({
+                hookEventName: 'Stop',
+                conversationId: 'conv-bg',
+                executionNum: 0,
+                terminationReason: 'NO_TOOL_CALL',
+                fullyIdle: false,
+                continuationActive: false,
+                timestampMs: 2000,
+            })?.lifecycleState,
+            'working'
+        );
+
+        // Next invocation cycle restarts at invocationNum: 0 with higher initialNumSteps.
+        assert.strictEqual(
+            adapter.ingestRawPayload({
+                hookEventName: 'PreInvocation',
+                conversationId: 'conv-bg',
+                invocationNum: 0,
+                initialNumSteps: 102,
+                timestampMs: 3000,
+            })?.lifecycleState,
+            'working'
+        );
+
+        // ask_question tool triggers needs-input pause signal.
+        const questionEvent = adapter.ingestRawPayload({
+            hookEventName: 'PreToolUse',
+            conversationId: 'conv-bg',
+            stepIdx: 103,
+            toolCall: { id: 'q-1', name: 'ask_question' },
+            timestampMs: 3500,
+        });
+        assert.strictEqual(questionEvent?.type, 'needs-input');
+        assert.strictEqual(questionEvent?.lifecycleState, 'needs-input');
+
+        adapter.dispose();
+    });
 });

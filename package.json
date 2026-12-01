@@ -10,7 +10,9 @@
   "categories": [
     "Other"
   ],
-  "activationEvents": [],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "main": "./dist/extension.js",
   "contributes": {
     "commands": [
@@ -31,6 +33,10 @@
         "title": "COBI: Stop Game"
       },
       {
+        "command": "cobi.toggleAutomaticMode",
+        "title": "COBI: Toggle Automatic Mode"
+      },
+      {
         "command": "cobi.openSettings",
         "title": "COBI: Open Settings"
       }
@@ -38,6 +44,49 @@
     "configuration": {
       "title": "COBI – Terminal Arcade",
       "properties": {
+        "cobi.mode": {
+          "type": "string",
+          "enum": [
+            "both",
+            "automatic",
+            "manual"
+          ],
+          "default": "both",
+          "description": "Operation mode: both automatic and manual, automatic only, or manual only."
+        },
+        "cobi.agent.provider": {
+          "type": "string",
+          "enum": [
+            "antigravity"
+          ],
+          "default": "antigravity",
+          "description": "AI agent provider used for automatic lifecycle events."
+        },
+        "cobi.agent.autoStart": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically start COBI after the activation delay while the AI agent works."
+        },
+        "cobi.agent.autoPause": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically pause COBI when the AI agent finishes, needs input, or encounters an error."
+        },
+        "cobi.game.default": {
+          "type": "string",
+          "enum": [
+            "snake"
+          ],
+          "default": "snake",
+          "description": "Default game launched in COBI Arcade."
+        },
+        "cobi.game.activationDelay": {
+          "type": "number",
+          "default": 4000,
+          "minimum": 0,
+          "maximum": 60000,
+          "description": "Delay in milliseconds before automatically starting the game after agent activity begins."
+        },
         "cobi.terminal.name": {
           "type": "string",
           "default": "COBI Arcade",
@@ -57,6 +106,16 @@
           ],
           "default": "normal",
           "description": "Movement speed for Snake."
+        },
+        "cobi.notifications.desktop": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show separate IDE popup notifications when Antigravity finishes, needs input, or encounters an error while playing."
+        },
+        "cobi.notifications.terminal": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show pause status messages inside the COBI Arcade terminal."
         }
       }
     }

@@ -101,21 +101,18 @@ suite('SessionManager Test Suite', () => {
         assert.strictEqual(session.getSnapshot().state, 'paused');
         assert.strictEqual(session.hasPauseReason('agent-finished'), true);
 
-        // Switch away and back: must stay paused because agent completed.
+        // Switch away and back: passive return must stay paused because agent completed.
         session.onTerminalActiveChanged(false);
         session.onTerminalActiveChanged(true);
         assert.strictEqual(session.getSnapshot().state, 'paused');
         assert.strictEqual(resumeCount, 0);
 
-        // Clearing manual pause must also keep game paused while agent-finished is active.
-        assert.strictEqual(session.resumeManual(), false);
-        assert.strictEqual(session.getSnapshot().state, 'paused');
-        assert.strictEqual(resumeCount, 0);
+        // Explicit manual resume (Space / COBI: Resume Game) lets user continue playing.
+        assert.strictEqual(session.resumeManual(), true);
+        assert.strictEqual(session.getSnapshot().state, 'playing');
+        assert.strictEqual(resumeCount, 1);
 
-        // Test needs-input blocker on a fresh session.
-        session.stopSession();
-        session.startManualSession();
-        session.onTerminalActiveChanged(true);
+        // Test needs-input blocker on a fresh pause.
         session.onAgentStateChanged('needs-input');
         assert.strictEqual(session.getSnapshot().state, 'paused');
         assert.strictEqual(session.hasPauseReason('agent-needs-input'), true);
@@ -123,7 +120,12 @@ suite('SessionManager Test Suite', () => {
         session.onTerminalActiveChanged(false);
         session.onTerminalActiveChanged(true);
         assert.strictEqual(session.getSnapshot().state, 'paused');
-        assert.strictEqual(resumeCount, 0);
+        assert.strictEqual(resumeCount, 1);
+
+        // User can manually unpause with Space after submitting input.
+        assert.strictEqual(session.toggleManualPause(), true);
+        assert.strictEqual(session.getSnapshot().state, 'playing');
+        assert.strictEqual(resumeCount, 2);
     });
 
     test('Handles terminal closure, startup errors, and shutdown safely', () => {

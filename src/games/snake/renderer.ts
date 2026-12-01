@@ -10,6 +10,7 @@ export interface SnakeRenderOptions {
     readonly dimensions?: TerminalDimensionsLike;
     readonly clearScreen?: boolean;
     readonly pauseLabel?: string;
+    readonly bestScore?: number;
 }
 
 interface RgbColor {
@@ -136,6 +137,56 @@ function clipText(text: string, maxLength?: number): string {
     return text.slice(0, maxLength);
 }
 
+function centerAscii(text: string, width: number): string {
+    const clipped = text.length > width ? text.slice(0, width) : text;
+    const leftPad = Math.floor((width - clipped.length) / 2);
+    const rightPad = width - clipped.length - leftPad;
+    return `${' '.repeat(leftPad)}${clipped}${' '.repeat(rightPad)}`;
+}
+
+function buildPauseOverlayLines(
+    boardInnerCols: number,
+    boardHeight: number,
+    pauseLabel: string
+): Map<number, string> {
+    const overlay = new Map<number, string>();
+    if (boardInnerCols < 26 || boardHeight < 5) {
+        return overlay;
+    }
+
+    const subtitle = 'Space: Resume  |  Q: Exit';
+    const maxInner = boardInnerCols - 4;
+    const title = clipText(pauseLabel, maxInner);
+    const sub = clipText(subtitle, maxInner);
+    const boxInnerWidth = Math.min(maxInner, Math.max(title.length + 4, sub.length + 4, 22));
+    const totalBoxCols = boxInnerWidth + 2;
+    const leftMargin = ' '.repeat(Math.floor((boardInnerCols - totalBoxCols) / 2));
+    const rightMargin = ' '.repeat(boardInnerCols - totalBoxCols - leftMargin.length);
+
+    const isError = pauseLabel.toLowerCase().includes('error');
+    const accent = isError ? ANSI.brightRed : ANSI.brightYellow;
+
+    const topRow = `${leftMargin}${accent}┌${'─'.repeat(boxInnerWidth)}┐${ANSI.reset}${rightMargin}`;
+    const titleRow = `${leftMargin}${accent}│${ANSI.bold}${ANSI.white}${centerAscii(title, boxInnerWidth)}${ANSI.reset}${accent}│${ANSI.reset}${rightMargin}`;
+    const subRow = `${leftMargin}${accent}│${ANSI.gray}${centerAscii(sub, boxInnerWidth)}${ANSI.reset}${accent}│${ANSI.reset}${rightMargin}`;
+    const bottomRow = `${leftMargin}${accent}└${'─'.repeat(boxInnerWidth)}┘${ANSI.reset}${rightMargin}`;
+
+    if (boardHeight >= 6) {
+        const startY = Math.floor((boardHeight - 4) / 2);
+        overlay.set(startY, topRow);
+        overlay.set(startY + 1, titleRow);
+        overlay.set(startY + 2, subRow);
+        overlay.set(startY + 3, bottomRow);
+    } else {
+        const startY = Math.floor((boardHeight - 3) / 2);
+        overlay.set(startY, topRow);
+        overlay.set(startY + 1, titleRow);
+        overlay.set(startY + 2, bottomRow);
+    }
+
+    return overlay;
+}
+
 function buildBodyIndexLookup(points: readonly GridPoint[]): Map<string, number> {
     const map = new Map<string, number>();
     for (let index = 0; index < points.length; index += 1) {
@@ -173,11 +224,19 @@ export function renderSnakeFrame(
 
     const topBorder = `${ANSI.green}┌${'─'.repeat(state.width * CELL_WIDTH)}┐${ANSI.reset}`;
     const bottomBorder = `${ANSI.green}└${'─'.repeat(state.width * CELL_WIDTH)}┘${ANSI.reset}`;
-    const header = `${ANSI.bold}${ANSI.brightGreen}🐍 COBI${ANSI.reset}  ${ANSI.white}▲ Score: ${ANSI.bold}${state.score}${ANSI.reset}  ${ANSI.gray}Speed: ${state.speed.toUpperCase()}${ANSI.reset}  ${formatStatusBadge(state)}`;
+    const bestPart =
+        options.bestScore !== undefined
+            ? `  ${ANSI.brightYellow}🏆 Best: ${ANSI.bold}${Math.max(options.bestScore, state.score)}${ANSI.reset}`
+            : '';
+    const header = `${ANSI.bold}${ANSI.brightGreen}🐍 COBI${ANSI.reset}  ${ANSI.white}▲ Score: ${ANSI.bold}${state.score}${ANSI.reset}${bestPart}  ${ANSI.gray}Speed: ${state.speed.toUpperCase()}${ANSI.reset}  ${formatStatusBadge(state)}`;
 
     const head = state.snake[0];
     const bodySegments = state.snake.slice(1);
     const bodyLookup = buildBodyIndexLookup(bodySegments);
+    const pauseOverlay =
+        state.status === 'paused' && options.pauseLabel
+            ? buildPauseOverlayLines(state.width * CELL_WIDTH, state.height, options.pauseLabel)
+            : new Map<number, string>();
 
     const lines: string[] = [
         `${header}${ANSI.clearToLineEnd}`,
@@ -185,6 +244,14 @@ export function renderSnakeFrame(
     ];
 
     for (let y = 0; y < state.height; y += 1) {
+        const overlayRow = pauseOverlay.get(y);
+        if (overlayRow !== undefined) {
+            lines.push(
+                `${ANSI.green}│${ANSI.reset}${overlayRow}${ANSI.green}│${ANSI.reset}${ANSI.clearToLineEnd}`
+            );
+            continue;
+        }
+
         let rowCells = '';
         for (let x = 0; x < state.width; x += 1) {
             const bodyIndex = bodyLookup.get(`${x},${y}`);
@@ -206,9 +273,10 @@ export function renderSnakeFrame(
         ? Math.max(20, options.dimensions.columns - 1)
         : undefined;
     const footerText = clipText(formatFooterText(state, options.pauseLabel), maxTextWidth);
+    const footerColor = state.status === 'paused' && options.pauseLabel ? ANSI.brightYellow : ANSI.gray;
 
     lines.push(`${bottomBorder}${ANSI.clearToLineEnd}`);
-    lines.push(`${ANSI.gray}${footerText}${ANSI.reset}${ANSI.clearToLineEnd}`);
+    lines.push(`${footerColor}${footerText}${ANSI.reset}${ANSI.clearToLineEnd}`);
 
     return `${prefix}${lines.join('\r\n')}${ANSI.clearBelow}`;
 }

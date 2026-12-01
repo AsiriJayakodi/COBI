@@ -10,6 +10,8 @@ export interface SnakeTerminalSurface {
 
 export interface SnakeGameRunnerOptions {
     readonly speed?: GameSpeed;
+    readonly bestScore?: number;
+    readonly initialLength?: number;
     readonly random?: () => number;
     readonly onStop?: () => void;
     readonly onTogglePause?: () => void;
@@ -23,6 +25,7 @@ export interface SnakeGameRunnerOptions {
  */
 export class SnakeGameRunner {
     private readonly speed: GameSpeed;
+    private readonly initialLength: number | undefined;
     private readonly random: (() => number) | undefined;
     private readonly onStop: (() => void) | undefined;
     private readonly onTogglePause: (() => void) | undefined;
@@ -36,6 +39,7 @@ export class SnakeGameRunner {
     private engine: SnakeEngine | undefined;
     private tickTimer: ReturnType<typeof setInterval> | undefined;
     private pauseLabel: string | undefined;
+    private bestScore: number | undefined;
     private isDisposed = false;
 
     public constructor(
@@ -43,6 +47,8 @@ export class SnakeGameRunner {
         options: SnakeGameRunnerOptions = {}
     ) {
         this.speed = options.speed ?? 'normal';
+        this.bestScore = options.bestScore;
+        this.initialLength = options.initialLength;
         this.random = options.random;
         this.onStop = options.onStop;
         this.onTogglePause = options.onTogglePause;
@@ -65,6 +71,7 @@ export class SnakeGameRunner {
                 width: gridSize.width,
                 height: gridSize.height,
                 speed: this.speed,
+                initialLength: this.initialLength,
                 random: this.random,
             });
         }
@@ -188,6 +195,10 @@ export class SnakeGameRunner {
         this.render(clearScreen);
     }
 
+    public setBestScore(bestScore: number): void {
+        this.bestScore = bestScore;
+    }
+
     public getState(): SnakeGameState | undefined {
         return this.engine?.getState();
     }
@@ -229,6 +240,7 @@ export class SnakeGameRunner {
             dimensions: this.surface.getDimensions(),
             clearScreen,
             pauseLabel: this.pauseLabel,
+            bestScore: this.bestScore,
         });
         this.surface.write(frame);
     }

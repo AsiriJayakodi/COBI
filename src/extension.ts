@@ -7,7 +7,9 @@ let activeApp: CobiApp | undefined;
 export function activate(context: vscode.ExtensionContext): void {
     activeApp?.dispose();
 
-    const app = new CobiApp();
+    const app = new CobiApp(undefined, {
+        storage: context.globalState,
+    });
     activeApp = app;
 
     const commandDisposables = registerCommands(app);

@@ -109,18 +109,38 @@ suite('SnakeEngine Test Suite', () => {
         );
     });
 
-    test('Detects wall collisions and enters gameOver state', () => {
+    test('Wraps around all four borders without ending the game', () => {
         const engine = new SnakeEngine({ width: 6, height: 6, initialLength: 2, random: () => 0 });
         engine.start();
 
-        // headX = 3 on width 6: moving right reaches x=4, x=5, then x=6 (wall).
-        assert.strictEqual(engine.tick().gameOver, false);
-        assert.strictEqual(engine.tick().gameOver, false);
-        const crash = engine.tick();
+        // headX = 3, y = 3 on 6x6 grid: moving right crosses right border -> wraps to x = 0.
+        assert.strictEqual(engine.tick().state.snake[0].x, 4);
+        assert.strictEqual(engine.tick().state.snake[0].x, 5);
+        const wrappedRight = engine.tick();
+        assert.strictEqual(wrappedRight.moved, true);
+        assert.strictEqual(wrappedRight.gameOver, false);
+        assert.strictEqual(wrappedRight.state.snake[0].x, 0);
+        assert.strictEqual(wrappedRight.state.snake[0].y, 3);
 
-        assert.strictEqual(crash.moved, false);
-        assert.strictEqual(crash.gameOver, true);
-        assert.strictEqual(crash.state.status, 'gameOver');
+        // Turn down and cross bottom border -> wraps to y = 0.
+        engine.setDirection('down');
+        assert.strictEqual(engine.tick().state.snake[0].y, 4);
+        assert.strictEqual(engine.tick().state.snake[0].y, 5);
+        const wrappedBottom = engine.tick();
+        assert.strictEqual(wrappedBottom.gameOver, false);
+        assert.strictEqual(wrappedBottom.state.snake[0].y, 0);
+
+        // Turn left from x = 0 -> wraps immediately to x = 5.
+        engine.setDirection('left');
+        const wrappedLeft = engine.tick();
+        assert.strictEqual(wrappedLeft.gameOver, false);
+        assert.strictEqual(wrappedLeft.state.snake[0].x, 5);
+
+        // Turn up from y = 0 -> wraps immediately to y = 5.
+        engine.setDirection('up');
+        const wrappedTop = engine.tick();
+        assert.strictEqual(wrappedTop.gameOver, false);
+        assert.strictEqual(wrappedTop.state.snake[0].y, 5);
     });
 
     test('Detects self collision while allowing movement into a vacating tail', () => {

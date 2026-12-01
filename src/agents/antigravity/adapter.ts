@@ -188,6 +188,18 @@ export class AntigravityAdapter implements AgentAdapter {
             return false;
         }
 
+        // Background task wakeups can start a new invocation cycle (invocationNum: 0)
+        // with a higher initialNumSteps even after a non-idle Stop (fullyIdle: false).
+        if (
+            event.hookEventName === 'PreInvocation' &&
+            event.initialNumSteps !== undefined &&
+            event.initialNumSteps > cursor.lastInitialNumSteps &&
+            event.invocationNum === 0
+        ) {
+            this.resetTurnCursor(cursor);
+            return false;
+        }
+
         const key = this.buildDedupKey(event);
         if (cursor.seenKeys.has(key)) {
             return true;
@@ -313,6 +325,16 @@ export class AntigravityAdapter implements AgentAdapter {
                     timestampMs,
                 };
             case 'PreToolUse':
+                if (event.toolCall?.name === 'ask_question') {
+                    return {
+                        provider: this.provider,
+                        type: 'needs-input',
+                        lifecycleState: 'needs-input',
+                        sessionId: event.conversationId,
+                        timestampMs,
+                        detail: event.toolCall.name,
+                    };
+                }
                 return {
                     provider: this.provider,
                     type: 'tool-started',

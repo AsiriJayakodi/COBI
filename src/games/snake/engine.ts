@@ -172,20 +172,9 @@ export class SnakeEngine {
         const delta = DIRECTION_DELTA[this.direction];
         const currentHead = this.snake[0];
         const nextHead: GridPoint = {
-            x: currentHead.x + delta.x,
-            y: currentHead.y + delta.y,
+            x: (currentHead.x + delta.x + this.width) % this.width,
+            y: (currentHead.y + delta.y + this.height) % this.height,
         };
-
-        if (this.isOutOfBounds(nextHead)) {
-            this.status = 'gameOver';
-            return {
-                moved: false,
-                ateFood: false,
-                gameOver: true,
-                won: false,
-                state: this.getState(),
-            };
-        }
 
         const ateFood = this.food !== null && pointsEqual(nextHead, this.food);
         const collisionBody = ateFood ? this.snake : this.snake.slice(0, -1);
@@ -258,10 +247,6 @@ export class SnakeEngine {
         this.won = false;
         this.status = targetStatus;
         this.food = this.spawnFood();
-    }
-
-    private isOutOfBounds(point: GridPoint): boolean {
-        return point.x < 0 || point.x >= this.width || point.y < 0 || point.y >= this.height;
     }
 
     private spawnFood(): GridPoint | null {

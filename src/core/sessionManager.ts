@@ -68,6 +68,52 @@ export class SessionManager {
         return this.getSnapshot();
     }
 
+    /**
+     * Starts a game session automatically on agent activity when no shutdown or manual blocker exists.
+     */
+    public startAutoSession(): SessionSnapshot {
+        if (
+            this.pauseManager.hasReason('shutdown') ||
+            this.pauseManager.hasReason('manual')
+        ) {
+            return this.getSnapshot();
+        }
+
+        if (this.state === 'starting' || this.state === 'playing' || this.state === 'paused') {
+            return this.getSnapshot();
+        }
+
+        this.pauseManager.removeReason('agent-finished');
+        this.pauseManager.removeReason('agent-needs-input');
+        this.pauseManager.removeReason('agent-error');
+        this.pauseManager.removeReason('terminal-switch');
+        this.agentPermitsGameplay = true;
+        this.lastError = undefined;
+        this.state = 'starting';
+        this.emitStateChange();
+
+        try {
+            this.callbacks.onStartGame?.();
+        } catch (error) {
+            this.handleError(error);
+            return this.getSnapshot();
+        }
+
+        if (this.state === 'starting') {
+            if (this.pauseManager.hasAnyReason()) {
+                this.state = 'paused';
+                this.safeInvoke(() =>
+                    this.callbacks.onPauseGame?.(this.pauseManager.getPrimaryReason())
+                );
+            } else {
+                this.state = 'playing';
+            }
+            this.emitStateChange();
+        }
+
+        return this.getSnapshot();
+    }
+
     public pauseManual(): boolean {
         if (this.state !== 'playing' && this.state !== 'paused') {
             return false;
@@ -92,6 +138,10 @@ export class SessionManager {
         }
 
         this.pauseManager.removeReason('manual');
+        this.pauseManager.removeReason('agent-finished');
+        this.pauseManager.removeReason('agent-needs-input');
+        this.pauseManager.removeReason('agent-error');
+        this.agentPermitsGameplay = true;
 
         if (this.state === 'playing') {
             return true;
@@ -116,10 +166,7 @@ export class SessionManager {
             return this.pauseManual();
         }
         if (this.state === 'paused') {
-            if (this.pauseManager.hasReason('manual')) {
-                return this.resumeManual();
-            }
-            return this.pauseManual();
+            return this.resumeManual();
         }
         return false;
     }

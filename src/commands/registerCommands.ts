@@ -6,6 +6,7 @@ export const COMMAND_IDS = {
     pauseGame: 'cobi.pauseGame',
     resumeGame: 'cobi.resumeGame',
     stopGame: 'cobi.stopGame',
+    toggleAutomaticMode: 'cobi.toggleAutomaticMode',
     openSettings: 'cobi.openSettings',
 } as const;
 
@@ -25,6 +26,9 @@ export function registerCommands(app: CobiApp): vscode.Disposable[] {
         }),
         vscode.commands.registerCommand(COMMAND_IDS.stopGame, () => {
             app.stopGame();
+        }),
+        vscode.commands.registerCommand(COMMAND_IDS.toggleAutomaticMode, () => {
+            return app.toggleAutomaticMode();
         }),
         vscode.commands.registerCommand(COMMAND_IDS.openSettings, () => {
             return app.openSettings();

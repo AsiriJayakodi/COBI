@@ -1,3 +1,5 @@
+export type CobiMode = 'both' | 'automatic' | 'manual';
+
 export type SessionState =
     | 'idle'
     | 'starting'
@@ -37,15 +39,15 @@ export interface SessionSnapshot {
 export function formatPauseReason(reason: PauseReason): string {
     switch (reason) {
         case 'manual':
-            return 'Paused manually';
+            return 'Game paused manually';
         case 'terminal-switch':
             return 'Paused (switched terminal)';
         case 'agent-finished':
-            return 'Paused (agent finished)';
+            return 'Antigravity response is ready!';
         case 'agent-needs-input':
-            return 'Paused (agent needs input)';
+            return 'Antigravity needs your input!';
         case 'agent-error':
-            return 'Paused (agent error)';
+            return 'Antigravity encountered an error';
         case 'shutdown':
             return 'Paused (shutting down)';
     }
