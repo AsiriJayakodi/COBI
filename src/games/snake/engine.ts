@@ -8,16 +8,16 @@ import {
     SnakeTickResult,
 } from './types';
 
-export const DEFAULT_GRID_WIDTH = 20;
-export const DEFAULT_GRID_HEIGHT = 14;
+export const DEFAULT_GRID_WIDTH = 30;
+export const DEFAULT_GRID_HEIGHT = 18;
 export const DEFAULT_INITIAL_LENGTH = 3;
 export const MIN_GRID_SIZE = 5;
 export const MIN_INITIAL_LENGTH = 2;
 
 export const SPEED_INTERVALS_MS: Readonly<Record<GameSpeed, number>> = {
-    slow: 220,
-    normal: 140,
-    fast: 85,
+    slow: 280,
+    normal: 190,
+    fast: 120,
 };
 
 const OPPOSITE_DIRECTION: Readonly<Record<Direction, Direction>> = {

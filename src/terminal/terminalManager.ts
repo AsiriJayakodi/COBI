@@ -6,6 +6,7 @@ export interface TerminalManagerDependencies {
     readonly getConfig?: () => CobiTerminalConfig;
     readonly createTerminal?: (options: vscode.ExtensionTerminalOptions) => vscode.Terminal;
     readonly onTerminalClosed?: () => void;
+    readonly onDidChangeActiveTerminal?: (isActive: boolean) => void;
 }
 
 /**
@@ -15,7 +16,13 @@ export class TerminalManager implements vscode.Disposable {
     private readonly getConfig: () => CobiTerminalConfig;
     private readonly createTerminalFn: (options: vscode.ExtensionTerminalOptions) => vscode.Terminal;
     private readonly onTerminalClosed: (() => void) | undefined;
+    private readonly onDidChangeActiveTerminalCallback: ((isActive: boolean) => void) | undefined;
+    private readonly closeTerminalEmitter = new vscode.EventEmitter<void>();
+    private readonly activeStateEmitter = new vscode.EventEmitter<boolean>();
     private readonly disposables: vscode.Disposable[] = [];
+
+    public readonly onDidCloseCobiTerminal: vscode.Event<void> = this.closeTerminalEmitter.event;
+    public readonly onDidChangeActiveState: vscode.Event<boolean> = this.activeStateEmitter.event;
 
     private terminal: vscode.Terminal | undefined;
     private pty: CobiPseudoterminal | undefined;
@@ -28,6 +35,7 @@ export class TerminalManager implements vscode.Disposable {
             dependencies.createTerminal ??
             ((options: vscode.ExtensionTerminalOptions) => vscode.window.createTerminal(options));
         this.onTerminalClosed = dependencies.onTerminalClosed;
+        this.onDidChangeActiveTerminalCallback = dependencies.onDidChangeActiveTerminal;
 
         this.disposables.push(
             vscode.window.onDidCloseTerminal((closedTerminal) => {
@@ -36,7 +44,16 @@ export class TerminalManager implements vscode.Disposable {
                 }
             }),
             vscode.window.onDidChangeActiveTerminal((active) => {
-                this.activeTerminal = this.terminal !== undefined && active === this.terminal;
+                const nextActive = this.terminal !== undefined && active === this.terminal;
+                if (nextActive !== this.activeTerminal) {
+                    this.activeTerminal = nextActive;
+                    this.activeStateEmitter.fire(nextActive);
+                    try {
+                        this.onDidChangeActiveTerminalCallback?.(nextActive);
+                    } catch {
+                        // Keep active-terminal change notifications non-fatal.
+                    }
+                }
             })
         );
     }
@@ -65,6 +82,8 @@ export class TerminalManager implements vscode.Disposable {
             const createdTerminal = this.createTerminalFn({
                 name: config.name,
                 pty: createdPty,
+                iconPath: new vscode.ThemeIcon('game'),
+                color: new vscode.ThemeColor('terminal.ansiGreen'),
                 isTransient: true,
             });
 
@@ -125,6 +144,8 @@ export class TerminalManager implements vscode.Disposable {
             const disposable = this.disposables.pop();
             disposable?.dispose();
         }
+        this.closeTerminalEmitter.dispose();
+        this.activeStateEmitter.dispose();
     }
 
     private clearTerminalReference(): void {
@@ -134,6 +155,7 @@ export class TerminalManager implements vscode.Disposable {
         this.activeTerminal = false;
 
         if (hadTerminal) {
+            this.closeTerminalEmitter.fire();
             try {
                 this.onTerminalClosed?.();
             } catch {

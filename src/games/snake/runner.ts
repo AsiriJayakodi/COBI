@@ -12,6 +12,7 @@ export interface SnakeGameRunnerOptions {
     readonly speed?: GameSpeed;
     readonly random?: () => number;
     readonly onStop?: () => void;
+    readonly onTogglePause?: () => void;
     readonly onStateChange?: (state: SnakeGameState) => void;
     readonly setIntervalFn?: (callback: () => void, ms: number) => ReturnType<typeof setInterval>;
     readonly clearIntervalFn?: (handle: ReturnType<typeof setInterval>) => void;
@@ -24,6 +25,7 @@ export class SnakeGameRunner {
     private readonly speed: GameSpeed;
     private readonly random: (() => number) | undefined;
     private readonly onStop: (() => void) | undefined;
+    private readonly onTogglePause: (() => void) | undefined;
     private readonly onStateChange: ((state: SnakeGameState) => void) | undefined;
     private readonly setIntervalFn: (
         callback: () => void,
@@ -33,6 +35,7 @@ export class SnakeGameRunner {
 
     private engine: SnakeEngine | undefined;
     private tickTimer: ReturnType<typeof setInterval> | undefined;
+    private pauseLabel: string | undefined;
     private isDisposed = false;
 
     public constructor(
@@ -42,6 +45,7 @@ export class SnakeGameRunner {
         this.speed = options.speed ?? 'normal';
         this.random = options.random;
         this.onStop = options.onStop;
+        this.onTogglePause = options.onTogglePause;
         this.onStateChange = options.onStateChange;
         this.setIntervalFn = options.setIntervalFn ?? setInterval;
         this.clearIntervalFn = options.clearIntervalFn ?? clearInterval;
@@ -71,12 +75,17 @@ export class SnakeGameRunner {
         this.emitStateChange(state);
     }
 
-    public pause(): boolean {
+    public pause(pauseLabel?: string): boolean {
         if (this.isDisposed || !this.engine) {
             return false;
         }
 
+        this.pauseLabel = pauseLabel;
         const current = this.engine.getState();
+        if (current.status === 'paused') {
+            this.render(false);
+            return true;
+        }
         if (current.status !== 'running') {
             return false;
         }
@@ -98,6 +107,7 @@ export class SnakeGameRunner {
             return false;
         }
 
+        this.pauseLabel = undefined;
         const next = this.engine.resume();
         this.render(false);
         this.startTickLoop();
@@ -144,6 +154,10 @@ export class SnakeGameRunner {
         }
 
         if (action.type === 'togglePause') {
+            if (this.onTogglePause) {
+                this.onTogglePause();
+                return;
+            }
             const status = this.engine.getState().status;
             if (status === 'running') {
                 this.pause();
@@ -157,7 +171,8 @@ export class SnakeGameRunner {
             const status = this.engine.getState().status;
             if (status === 'ready') {
                 this.start();
-            } else if (status === 'gameOver' || status === 'paused') {
+            } else if (status === 'gameOver' || (status === 'paused' && !this.onTogglePause)) {
+                this.pauseLabel = undefined;
                 const state = this.engine.restart(true);
                 this.render(true);
                 this.startTickLoop();
@@ -213,6 +228,7 @@ export class SnakeGameRunner {
         const frame = renderSnakeFrame(this.engine.getState(), {
             dimensions: this.surface.getDimensions(),
             clearScreen,
+            pauseLabel: this.pauseLabel,
         });
         this.surface.write(frame);
     }

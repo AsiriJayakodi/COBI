@@ -87,14 +87,29 @@ suite('Extension Test Suite', () => {
             const pty = manager.getPseudoterminal();
             assert.ok(pty, 'Pseudoterminal should be created');
 
-            // Simulate VS Code opening the pseudoterminal.
+            // Simulate VS Code opening and activating the pseudoterminal.
             pty.open({ columns: 80, rows: 24 });
+            app.getSessionManager().onTerminalActiveChanged(true);
 
             const runner = app.getActiveRunner();
             assert.ok(runner, 'SnakeGameRunner should be active');
             assert.strictEqual(runner.getState()?.status, 'running');
 
+            // Switching away from COBI Arcade pauses Snake and preserves state.
+            app.getSessionManager().onTerminalActiveChanged(false);
+            assert.strictEqual(runner.getState()?.status, 'paused');
+            assert.strictEqual(app.getSessionManager().getSnapshot().state, 'paused');
+
+            // Returning to COBI Arcade resumes Snake automatically.
+            app.getSessionManager().onTerminalActiveChanged(true);
+            assert.strictEqual(runner.getState()?.status, 'running');
+            assert.strictEqual(app.getSessionManager().getSnapshot().state, 'playing');
+
+            // Manual pause survives terminal switching.
             assert.strictEqual(app.pauseGame(), true);
+            assert.strictEqual(runner.getState()?.status, 'paused');
+            app.getSessionManager().onTerminalActiveChanged(false);
+            app.getSessionManager().onTerminalActiveChanged(true);
             assert.strictEqual(runner.getState()?.status, 'paused');
 
             assert.strictEqual(app.resumeGame(), true);
@@ -103,6 +118,14 @@ suite('Extension Test Suite', () => {
             assert.strictEqual(app.stopGame(), true);
             assert.strictEqual(app.getActiveRunner(), undefined);
             assert.strictEqual(runner.getIsDisposed(), true);
+            assert.strictEqual(app.getSessionManager().getSnapshot().state, 'stopped');
+
+            // Pressing Enter on the welcome screen restarts Snake.
+            pty.handleInput('\r');
+            const restartedRunner = app.getActiveRunner();
+            assert.ok(restartedRunner, 'Pressing Enter on welcome screen should restart Snake');
+            assert.strictEqual(restartedRunner.getState()?.status, 'running');
+            assert.strictEqual(app.getSessionManager().getSnapshot().state, 'playing');
         } finally {
             app.dispose();
         }

@@ -4,10 +4,10 @@ import { computeSnakeGridSize, renderSnakeFrame } from '../../games/snake/render
 
 suite('Snake Renderer Test Suite', () => {
     test('Computes grid size within bounds for large and compact terminals', () => {
-        assert.deepStrictEqual(computeSnakeGridSize(undefined), { width: 20, height: 14 });
+        assert.deepStrictEqual(computeSnakeGridSize(undefined), { width: 30, height: 18 });
         assert.deepStrictEqual(computeSnakeGridSize({ columns: 100, rows: 30 }), {
-            width: 20,
-            height: 14,
+            width: 30,
+            height: 18,
         });
         assert.deepStrictEqual(computeSnakeGridSize({ columns: 30, rows: 12 }), {
             width: 13,
@@ -23,18 +23,19 @@ suite('Snake Renderer Test Suite', () => {
         const engine = new SnakeEngine({ width: 10, height: 8, random: () => 0 });
         const readyFrame = renderSnakeFrame(engine.getState(), { clearScreen: true });
 
-        assert.ok(readyFrame.includes('\x1b[2J'), 'Initial frame should clear screen');
+        assert.ok(readyFrame.includes('\x1b[?1049h'), 'Initial frame should enter alternate screen');
+        assert.ok(readyFrame.includes('\x1b[H'), 'Frame should move cursor home');
+        assert.ok(readyFrame.includes('\x1b[J'), 'Frame should clear below cursor');
         assert.ok(readyFrame.includes('COBI'));
         assert.ok(readyFrame.includes('Score:'));
         assert.ok(readyFrame.includes('READY'));
-        assert.ok(readyFrame.includes('[]'), 'Snake head should be rendered');
-        assert.ok(readyFrame.includes('oo'), 'Snake body should be rendered');
-        assert.ok(readyFrame.includes('()'), 'Food should be rendered');
+        assert.ok(readyFrame.includes('■ '), 'Snake blocks should be rendered');
+        assert.ok(readyFrame.includes('▲ '), 'Food triangle should be rendered');
         assert.ok(readyFrame.includes('\r\n'), 'Frame should use CRLF line endings');
 
         engine.start();
         const playingFrame = renderSnakeFrame(engine.getState(), { clearScreen: false });
-        assert.ok(!playingFrame.includes('\x1b[2J'), 'Incremental frame should avoid full clear');
+        assert.ok(!playingFrame.includes('\x1b[?1049h'), 'Incremental frame should avoid re-entering alt screen');
         assert.ok(playingFrame.includes('PLAYING'));
 
         engine.pause();
