@@ -46,6 +46,16 @@
           "type": "boolean",
           "default": false,
           "description": "Whether opening or revealing the COBI terminal automatically moves focus to it."
+        },
+        "cobi.game.speed": {
+          "type": "string",
+          "enum": [
+            "slow",
+            "normal",
+            "fast"
+          ],
+          "default": "normal",
+          "description": "Movement speed for Snake."
         }
       }
     }

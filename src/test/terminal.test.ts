@@ -210,4 +210,37 @@ suite('COBI Terminal Foundation Test Suite', () => {
         assert.strictEqual(manager.hasTerminal(), false);
         assert.strictEqual(existingTerminal.exitStatus, undefined);
     });
+
+    test('CobiPseudoterminal delegates custom screen rendering and input handlers', () => {
+        const writtenChunks: string[] = [];
+        const receivedInputs: string[] = [];
+        let renderCalls = 0;
+
+        const pty = new CobiPseudoterminal();
+        const sub = pty.onDidWrite((chunk) => writtenChunks.push(chunk));
+
+        pty.setScreenRenderer(() => {
+            renderCalls += 1;
+            pty.write(`CUSTOM_FRAME_${renderCalls}`);
+        });
+        pty.setInputHandler((data) => {
+            receivedInputs.push(data);
+        });
+
+        pty.open({ columns: 60, rows: 20 });
+        pty.handleInput('w');
+        pty.setDimensions({ columns: 80, rows: 24 });
+
+        assert.deepStrictEqual(writtenChunks, ['CUSTOM_FRAME_1', 'CUSTOM_FRAME_2']);
+        assert.deepStrictEqual(receivedInputs, ['w']);
+
+        // Detaching handlers falls back cleanly to welcome screen on resize.
+        pty.setScreenRenderer(undefined);
+        pty.setInputHandler(undefined);
+        pty.setDimensions({ columns: 80, rows: 24 });
+        assert.ok(writtenChunks[2].includes(COBI_DISPLAY_NAME));
+
+        pty.dispose();
+        sub.dispose();
+    });
 });

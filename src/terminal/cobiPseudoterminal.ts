@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { renderTerminalReset, renderWelcomeScreen } from './welcomeScreen';
 
 export interface CobiPseudoterminalOptions {
+    readonly onOpen?: (dimensions: vscode.TerminalDimensions | undefined) => void;
     readonly onClose?: () => void;
     readonly onInput?: (data: string) => void;
     readonly onDimensionsChange?: (dimensions: vscode.TerminalDimensions) => void;
@@ -22,8 +23,14 @@ export class CobiPseudoterminal implements vscode.Pseudoterminal {
     private isDisposed = false;
     private dimensions: vscode.TerminalDimensions | undefined;
     private closeNotified = false;
+    private openHandler: ((dimensions: vscode.TerminalDimensions | undefined) => void) | undefined;
+    private inputHandler: ((data: string) => void) | undefined;
+    private screenRenderer: (() => void) | undefined;
 
-    public constructor(private readonly options: CobiPseudoterminalOptions = {}) {}
+    public constructor(private readonly options: CobiPseudoterminalOptions = {}) {
+        this.openHandler = options.onOpen;
+        this.inputHandler = options.onInput;
+    }
 
     public open(initialDimensions: vscode.TerminalDimensions | undefined): void {
         if (this.isDisposed) {
@@ -32,7 +39,14 @@ export class CobiPseudoterminal implements vscode.Pseudoterminal {
 
         this.isOpen = true;
         this.dimensions = initialDimensions;
-        this.renderWelcome();
+
+        try {
+            this.openHandler?.(initialDimensions);
+        } catch {
+            // Keep open handler errors non-fatal.
+        }
+
+        this.renderActiveScreen();
     }
 
     public close(): void {
@@ -53,7 +67,7 @@ export class CobiPseudoterminal implements vscode.Pseudoterminal {
         }
 
         try {
-            this.options.onInput?.(data);
+            this.inputHandler?.(data);
         } catch {
             // Keep terminal input handling non-fatal.
         }
@@ -73,8 +87,22 @@ export class CobiPseudoterminal implements vscode.Pseudoterminal {
         }
 
         if (this.isOpen) {
-            this.renderWelcome();
+            this.renderActiveScreen();
         }
+    }
+
+    public setOpenHandler(
+        handler: ((dimensions: vscode.TerminalDimensions | undefined) => void) | undefined
+    ): void {
+        this.openHandler = handler ?? this.options.onOpen;
+    }
+
+    public setInputHandler(handler: ((data: string) => void) | undefined): void {
+        this.inputHandler = handler ?? this.options.onInput;
+    }
+
+    public setScreenRenderer(renderer: (() => void) | undefined): void {
+        this.screenRenderer = renderer;
     }
 
     public write(output: string): void {
@@ -87,6 +115,10 @@ export class CobiPseudoterminal implements vscode.Pseudoterminal {
 
     public renderWelcome(): void {
         this.write(renderWelcomeScreen(this.dimensions));
+    }
+
+    public restoreTerminal(): void {
+        this.write(renderTerminalReset());
     }
 
     public getDimensions(): vscode.TerminalDimensions | undefined {
@@ -117,6 +149,19 @@ export class CobiPseudoterminal implements vscode.Pseudoterminal {
 
         this.notifyClose();
         this.disposeEmitters();
+    }
+
+    private renderActiveScreen(): void {
+        if (this.screenRenderer) {
+            try {
+                this.screenRenderer();
+                return;
+            } catch {
+                // Fall back to welcome screen if custom screen rendering fails.
+            }
+        }
+
+        this.renderWelcome();
     }
 
     private notifyClose(): void {

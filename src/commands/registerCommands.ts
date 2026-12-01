@@ -15,16 +15,16 @@ export const COMMAND_IDS = {
 export function registerCommands(app: CobiApp): vscode.Disposable[] {
     return [
         vscode.commands.registerCommand(COMMAND_IDS.startGame, () => {
-            app.startArcade();
+            app.startGame();
         }),
         vscode.commands.registerCommand(COMMAND_IDS.pauseGame, () => {
-            return app.notifyPauseNotImplemented();
+            app.pauseGame();
         }),
         vscode.commands.registerCommand(COMMAND_IDS.resumeGame, () => {
-            return app.notifyResumeNotImplemented();
+            app.resumeGame();
         }),
         vscode.commands.registerCommand(COMMAND_IDS.stopGame, () => {
-            return app.notifyStopNotImplemented();
+            app.stopGame();
         }),
         vscode.commands.registerCommand(COMMAND_IDS.openSettings, () => {
             return app.openSettings();

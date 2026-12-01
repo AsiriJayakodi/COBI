@@ -5,6 +5,7 @@ import { CobiPseudoterminal } from './cobiPseudoterminal';
 export interface TerminalManagerDependencies {
     readonly getConfig?: () => CobiTerminalConfig;
     readonly createTerminal?: (options: vscode.ExtensionTerminalOptions) => vscode.Terminal;
+    readonly onTerminalClosed?: () => void;
 }
 
 /**
@@ -13,6 +14,7 @@ export interface TerminalManagerDependencies {
 export class TerminalManager implements vscode.Disposable {
     private readonly getConfig: () => CobiTerminalConfig;
     private readonly createTerminalFn: (options: vscode.ExtensionTerminalOptions) => vscode.Terminal;
+    private readonly onTerminalClosed: (() => void) | undefined;
     private readonly disposables: vscode.Disposable[] = [];
 
     private terminal: vscode.Terminal | undefined;
@@ -25,6 +27,7 @@ export class TerminalManager implements vscode.Disposable {
         this.createTerminalFn =
             dependencies.createTerminal ??
             ((options: vscode.ExtensionTerminalOptions) => vscode.window.createTerminal(options));
+        this.onTerminalClosed = dependencies.onTerminalClosed;
 
         this.disposables.push(
             vscode.window.onDidCloseTerminal((closedTerminal) => {
@@ -125,8 +128,17 @@ export class TerminalManager implements vscode.Disposable {
     }
 
     private clearTerminalReference(): void {
+        const hadTerminal = this.terminal !== undefined || this.pty !== undefined;
         this.terminal = undefined;
         this.pty = undefined;
         this.activeTerminal = false;
+
+        if (hadTerminal) {
+            try {
+                this.onTerminalClosed?.();
+            } catch {
+                // Keep close notifications non-fatal.
+            }
+        }
     }
 }
