@@ -141,6 +141,9 @@ export class SessionManager {
         this.pauseManager.removeReason('agent-finished');
         this.pauseManager.removeReason('agent-needs-input');
         this.pauseManager.removeReason('agent-error');
+        if (this.terminalActive) {
+            this.pauseManager.removeReason('terminal-switch');
+        }
         this.agentPermitsGameplay = true;
 
         if (this.state === 'playing') {
@@ -198,15 +201,7 @@ export class SessionManager {
             return;
         }
 
-        this.pauseManager.removeReason('terminal-switch');
-
-        if (this.state === 'paused' && this.canResumeGameplay()) {
-            this.state = 'playing';
-            this.safeInvoke(() => this.callbacks.onResumeGame?.());
-            this.emitStateChange();
-            return;
-        }
-
+        // Stay paused on terminal return so the user can unpause manually when ready.
         this.emitStateChange();
     }
 

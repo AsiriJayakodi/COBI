@@ -31,7 +31,7 @@ suite('SessionManager Test Suite', () => {
         assert.deepStrictEqual(events, ['start', 'pause:manual', 'resume', 'stop']);
     });
 
-    test('Pauses on terminal switch and resumes on return when no other blocker exists', () => {
+    test('Pauses on terminal switch and stays paused on return until user manually resumes', () => {
         const pauseReasons: Array<PauseReason | undefined> = [];
         let resumeCount = 0;
 
@@ -50,7 +50,13 @@ suite('SessionManager Test Suite', () => {
         assert.strictEqual(session.getSnapshot().state, 'paused');
         assert.strictEqual(session.hasPauseReason('terminal-switch'), true);
 
+        // Returning to COBI stays paused until manual unpause.
         session.onTerminalActiveChanged(true);
+        assert.strictEqual(session.getSnapshot().state, 'paused');
+        assert.strictEqual(resumeCount, 0);
+
+        // User manually unpauses with Space / COBI: Resume Game.
+        assert.strictEqual(session.toggleManualPause(), true);
         assert.strictEqual(session.getSnapshot().state, 'playing');
         assert.strictEqual(session.hasPauseReason('terminal-switch'), false);
         assert.strictEqual(resumeCount, 1);
@@ -69,14 +75,13 @@ suite('SessionManager Test Suite', () => {
         session.onTerminalActiveChanged(true);
         assert.strictEqual(session.pauseManual(), true);
 
-        // Switch away and come back: manual pause must remain active.
+        // Switch away and come back: must stay paused.
         session.onTerminalActiveChanged(false);
         assert.strictEqual(session.hasPauseReason('manual'), true);
         assert.strictEqual(session.hasPauseReason('terminal-switch'), true);
 
         session.onTerminalActiveChanged(true);
         assert.strictEqual(session.getSnapshot().state, 'paused');
-        assert.strictEqual(session.hasPauseReason('terminal-switch'), false);
         assert.strictEqual(session.hasPauseReason('manual'), true);
         assert.strictEqual(resumeCount, 0);
 

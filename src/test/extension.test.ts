@@ -120,8 +120,12 @@ suite('Extension Test Suite', () => {
             assert.strictEqual(runner.getState()?.status, 'paused');
             assert.strictEqual(app.getSessionManager().getSnapshot().state, 'paused');
 
-            // Returning to COBI Arcade resumes Snake automatically.
+            // Returning to COBI Arcade stays paused until the user manually unpauses.
             app.getSessionManager().onTerminalActiveChanged(true);
+            assert.strictEqual(runner.getState()?.status, 'paused');
+            assert.strictEqual(app.getSessionManager().getSnapshot().state, 'paused');
+
+            assert.strictEqual(app.resumeGame(), true);
             assert.strictEqual(runner.getState()?.status, 'running');
             assert.strictEqual(app.getSessionManager().getSnapshot().state, 'playing');
 
