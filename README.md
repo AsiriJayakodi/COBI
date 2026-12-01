@@ -1,71 +1,33 @@
-# cobi README
+# COBI – Terminal Arcade
 
-This is the README for your extension "cobi". After writing up a brief description, we recommend including the following sections.
+**Your little break while AI builds.**
+
+COBI is a lightweight, local-first VS Code-compatible terminal arcade extension. It creates a dedicated integrated terminal (`COBI Arcade`) so developers can play retro terminal games like Snake inside their IDE without interfering with any other terminals.
 
 ## Features
 
-Describe specific features of your extension including screenshots of your extension in action. Image paths are relative to this README file.
+- **Dedicated `COBI Arcade` Terminal:** Runs in its own isolated `Pseudoterminal` without modifying, splitting, or closing existing terminals.
+- **Playable Terminal Snake:** Retro ANSI block-and-gradient Snake with configurable speeds (`slow`, `normal`, `fast`), adaptive board sizing, and alternate-screen rendering.
+- **Smart Session Management:** Pauses automatically when you switch to another terminal and resumes when you return—unless you paused manually (`Space` or `COBI: Pause Game`).
+- **Local-First:** Runs completely locally inside the extension host with no cloud backend or external processes.
 
-For example if there is an image subfolder under your extension project workspace:
+## Controls
 
-\!\[feature X\]\(images/feature-x.png\)
+- **Move:** `Arrow keys` or `W` / `A` / `S` / `D`
+- **Pause / Resume:** `Space`
+- **Start / Play Again:** `Enter`
+- **Exit to Welcome Screen:** `Q` or `Esc`
 
-> Tip: Many popular extensions utilize animations. This is an excellent way to show off your extension! We recommend short, focused animations that are easy to follow.
+## Commands
 
-## Requirements
-
-If you have any requirements or dependencies, add a section describing those and how to install and configure them.
+- `COBI: Start Game` (`cobi.startGame`)
+- `COBI: Pause Game` (`cobi.pauseGame`)
+- `COBI: Resume Game` (`cobi.resumeGame`)
+- `COBI: Stop Game` (`cobi.stopGame`)
+- `COBI: Open Settings` (`cobi.openSettings`)
 
 ## Extension Settings
 
-Include if your extension adds any VS Code settings through the `contributes.configuration` extension point.
-
-For example:
-
-This extension contributes the following settings:
-
-* `myExtension.enable`: Enable/disable this extension.
-* `myExtension.thing`: Set to `blah` to do something.
-
-## Known Issues
-
-Calling out known issues can help limit users opening duplicate issues against your extension.
-
-## Release Notes
-
-Users appreciate release notes as you update your extension.
-
-### 1.0.0
-
-Initial release of ...
-
-### 1.0.1
-
-Fixed issue #.
-
-### 1.1.0
-
-Added features X, Y, and Z.
-
----
-
-## Following extension guidelines
-
-Ensure that you've read through the extensions guidelines and follow the best practices for creating your extension.
-
-* [Extension Guidelines](https://code.visualstudio.com/api/references/extension-guidelines)
-
-## Working with Markdown
-
-You can author your README using Visual Studio Code. Here are some useful editor keyboard shortcuts:
-
-* Split the editor (`Cmd+\` on macOS or `Ctrl+\` on Windows and Linux).
-* Toggle preview (`Shift+Cmd+V` on macOS or `Shift+Ctrl+V` on Windows and Linux).
-* Press `Ctrl+Space` (Windows, Linux, macOS) to see a list of Markdown snippets.
-
-## For more information
-
-* [Visual Studio Code's Markdown Support](http://code.visualstudio.com/docs/languages/markdown)
-* [Markdown Syntax Reference](https://help.github.com/articles/markdown-basics/)
-
-**Enjoy!**
+- `cobi.terminal.name` (default: `"COBI Arcade"`): Name of the dedicated COBI integrated terminal.
+- `cobi.terminal.autoFocus` (default: `false`): Automatically move focus to the COBI terminal when opened or revealed.
+- `cobi.game.speed` (default: `"normal"`): Movement speed for Snake (`"slow"`, `"normal"`, `"fast"`).

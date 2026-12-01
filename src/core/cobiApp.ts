@@ -1,4 +1,7 @@
 import * as vscode from 'vscode';
+import { NormalizedAgentEvent } from '../agents/agentAdapter';
+import { AntigravityAdapter } from '../agents/antigravity/adapter';
+import { AntigravityHookHandler } from '../agents/antigravity/hookHandler';
 import { SnakeGameRunner } from '../games/snake/runner';
 import { CobiPseudoterminal } from '../terminal/cobiPseudoterminal';
 import { TerminalManager } from '../terminal/terminalManager';
@@ -6,20 +9,32 @@ import { getGameConfig } from '../utils/config';
 import { formatPauseReason, PauseReason } from './gameState';
 import { SessionManager } from './sessionManager';
 
+export interface CobiAppOptions {
+    readonly hookEventFilePath?: string;
+    readonly enableHookWatcher?: boolean;
+}
+
 /**
  * Coordinates COBI application lifecycle, terminal ownership, session state, and game runner.
  */
 export class CobiApp implements vscode.Disposable {
     private readonly terminalManager: TerminalManager;
     private readonly sessionManager: SessionManager;
+    private readonly antigravityAdapter: AntigravityAdapter;
+    private readonly hookHandler: AntigravityHookHandler;
     private readonly disposables: vscode.Disposable[] = [];
 
     private activeRunner: SnakeGameRunner | undefined;
     private activePty: CobiPseudoterminal | undefined;
+    private lastAgentEvent: NormalizedAgentEvent | undefined;
     private isDisposed = false;
 
-    public constructor(terminalManager?: TerminalManager) {
+    public constructor(terminalManager?: TerminalManager, options: CobiAppOptions = {}) {
         this.terminalManager = terminalManager ?? new TerminalManager();
+        this.antigravityAdapter = new AntigravityAdapter();
+        this.hookHandler = new AntigravityHookHandler(this.antigravityAdapter, {
+            eventFilePath: options.hookEventFilePath,
+        });
         this.sessionManager = new SessionManager({
             onStartGame: () => {
                 this.launchSnakeInTerminal();
@@ -36,6 +51,9 @@ export class CobiApp implements vscode.Disposable {
         });
 
         this.disposables.push(
+            this.antigravityAdapter.onDidEmitEvent((event) => {
+                this.lastAgentEvent = event;
+            }),
             this.terminalManager.onDidCloseCobiTerminal(() => {
                 this.sessionManager.onTerminalClosed();
             }),
@@ -43,6 +61,10 @@ export class CobiApp implements vscode.Disposable {
                 this.sessionManager.onTerminalActiveChanged(isActive);
             })
         );
+
+        if (options.enableHookWatcher !== false) {
+            this.hookHandler.start();
+        }
     }
 
     public startGame(): vscode.Terminal {
@@ -121,12 +143,22 @@ export class CobiApp implements vscode.Disposable {
         return this.activeRunner;
     }
 
+    public getAntigravityAdapter(): AntigravityAdapter {
+        return this.antigravityAdapter;
+    }
+
+    public getLastAgentEvent(): NormalizedAgentEvent | undefined {
+        return this.lastAgentEvent;
+    }
+
     public dispose(): void {
         if (this.isDisposed) {
             return;
         }
 
         this.isDisposed = true;
+        this.hookHandler.dispose();
+        this.antigravityAdapter.dispose();
         this.sessionManager.dispose();
         this.disposeActiveRunner();
 

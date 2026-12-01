@@ -79,7 +79,7 @@ suite('Extension Test Suite', () => {
                 appRef?.getActiveRunner()?.dispose();
             },
         });
-        const app = new CobiApp(manager);
+        const app = new CobiApp(manager, { enableHookWatcher: false });
         appRef = app;
 
         try {
