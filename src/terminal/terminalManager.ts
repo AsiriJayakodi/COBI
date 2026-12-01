@@ -1,0 +1,132 @@
+import * as vscode from 'vscode';
+import { CobiTerminalConfig, getTerminalConfig } from '../utils/config';
+import { CobiPseudoterminal } from './cobiPseudoterminal';
+
+export interface TerminalManagerDependencies {
+    readonly getConfig?: () => CobiTerminalConfig;
+    readonly createTerminal?: (options: vscode.ExtensionTerminalOptions) => vscode.Terminal;
+}
+
+/**
+ * Manages the single dedicated COBI Arcade terminal without interfering with other terminals.
+ */
+export class TerminalManager implements vscode.Disposable {
+    private readonly getConfig: () => CobiTerminalConfig;
+    private readonly createTerminalFn: (options: vscode.ExtensionTerminalOptions) => vscode.Terminal;
+    private readonly disposables: vscode.Disposable[] = [];
+
+    private terminal: vscode.Terminal | undefined;
+    private pty: CobiPseudoterminal | undefined;
+    private activeTerminal = false;
+    private isDisposed = false;
+
+    public constructor(dependencies: TerminalManagerDependencies = {}) {
+        this.getConfig = dependencies.getConfig ?? getTerminalConfig;
+        this.createTerminalFn =
+            dependencies.createTerminal ??
+            ((options: vscode.ExtensionTerminalOptions) => vscode.window.createTerminal(options));
+
+        this.disposables.push(
+            vscode.window.onDidCloseTerminal((closedTerminal) => {
+                if (this.terminal && closedTerminal === this.terminal) {
+                    this.clearTerminalReference();
+                }
+            }),
+            vscode.window.onDidChangeActiveTerminal((active) => {
+                this.activeTerminal = this.terminal !== undefined && active === this.terminal;
+            })
+        );
+    }
+
+    /**
+     * Opens the dedicated COBI terminal or reveals the existing instance without creating duplicates.
+     */
+    public openOrRevealTerminal(forceFocus?: boolean): vscode.Terminal {
+        if (this.isDisposed) {
+            throw new Error('Cannot open COBI terminal after TerminalManager has been disposed.');
+        }
+
+        const config = this.getConfig();
+
+        if (!this.terminal || this.terminal.exitStatus !== undefined) {
+            this.clearTerminalReference();
+
+            const createdPty = new CobiPseudoterminal({
+                onClose: () => {
+                    if (this.pty === createdPty) {
+                        this.clearTerminalReference();
+                    }
+                },
+            });
+
+            const createdTerminal = this.createTerminalFn({
+                name: config.name,
+                pty: createdPty,
+                isTransient: true,
+            });
+
+            this.pty = createdPty;
+            this.terminal = createdTerminal;
+            this.activeTerminal = vscode.window.activeTerminal === createdTerminal;
+        }
+
+        const shouldFocus = forceFocus ?? config.autoFocus;
+        const preserveFocus = !shouldFocus;
+        this.terminal.show(preserveFocus);
+
+        return this.terminal;
+    }
+
+    public hasTerminal(): boolean {
+        return this.terminal !== undefined && this.terminal.exitStatus === undefined;
+    }
+
+    public getTerminal(): vscode.Terminal | undefined {
+        return this.terminal;
+    }
+
+    public getPseudoterminal(): CobiPseudoterminal | undefined {
+        return this.pty;
+    }
+
+    public getTerminalName(): string | undefined {
+        return this.terminal?.name;
+    }
+
+    public isTerminalActive(): boolean {
+        return this.activeTerminal && this.hasTerminal();
+    }
+
+    /**
+     * Safely closes only the dedicated COBI terminal if it exists.
+     */
+    public closeTerminal(): void {
+        const currentTerminal = this.terminal;
+        const currentPty = this.pty;
+
+        this.clearTerminalReference();
+
+        currentPty?.dispose();
+        currentTerminal?.dispose();
+    }
+
+    public dispose(): void {
+        if (this.isDisposed) {
+            return;
+        }
+
+        this.isDisposed = true;
+        this.closeTerminal();
+
+        while (this.disposables.length > 0) {
+            const disposable = this.disposables.pop();
+            disposable?.dispose();
+        }
+    }
+
+    private clearTerminalReference(): void {
+        this.terminal = undefined;
+        this.pty = undefined;
+        this.activeTerminal = false;
+    }
+}
